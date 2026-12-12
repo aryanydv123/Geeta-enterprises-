@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Geeta Enterprises" />
+  <title>Geeta Enterprises, Indore - Truck Line-up &amp; Dispatch Tracker</title>
+
+  <!-- Dynamic Favicon, Apple Touch Icon & PWA Manifest -->
+  <link id="appFavicon" rel="icon" type="image/png" href="" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="appManifestLink" rel="manifest" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Paho MQTT Client for Zero-Config Multi-Staff Live Sync -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <!-- Inter Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      padding-bottom: 84px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes callDuePulse {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.78;
+        transform: scale(0.992);
+      }
+    }
+    .animate-call-due {
+      animation: callDuePulse 1.5s infinite;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================================= -->
+  <!-- STICKY DARK-NAVY HEADER (#0F172A)                                       -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 bg-[#0f172a] text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-2xl mx-auto px-3.5 py-3">
+      <!-- Top Brand Row -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Exact Circular Split 'GE' Monogram SVG inside White Rounded Square -->
+          <div class="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-md border border-slate-200">
+            <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="Geeta Enterprises Logo">
+              <defs>
+                <clipPath id="geHeaderCircleClip">
+                  <circle cx="50" cy="50" r="44" />
+                </clipPath>
+              </defs>
+              <g clip-path="url(#geHeaderCircleClip)">
+                <!-- LEFT HALF: VIBRANT ORANGE (#F25006) 'G' -->
+                <path
+                  d="M 48.2 11.5 A 38.5 38.5 0 0 0 48.2 88.5"
+                  fill="none"
+                  stroke="#F25006"
+                  stroke-width="11"
+                  stroke-linecap="butt"
+                />
+                <rect x="37.2" y="11.5" width="11" height="30" fill="#F25006" />
+                <rect x="24" y="48.5" width="24.2" height="11" fill="#F25006" />
+                <rect x="37.2" y="48.5" width="11" height="40" fill="#F25006" />
+
+                <!-- RIGHT HALF: CHARCOAL GREY (#5B5D5F) 'E' -->
+                <path
+                  d="M 51.8 11.5 A 38.5 38.5 0 0 1 87.4 41"
+                  fill="none"
+                  stroke="#5B5D5F"
+                  stroke-width="11"
+                  stroke-linecap="butt"
+                />
+                <rect x="51.8" y="11.5" width="11" height="77" fill="#5B5D5F" />
+                <rect x="51.8" y="44.5" width="41.7" height="11" fill="#5B5D5F" />
+                <path
+                  d="M 87.2 60 A 38.5 38.5 0 0 1 51.8 88.5"
+                  fill="none"
+                  stroke="#5B5D5F"
+                  stroke-width="11"
+                  stroke-linecap="butt"
+                />
+              </g>
+            </svg>
+          </div>
+
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-extrabold leading-tight tracking-tight truncate">
+              Geeta Enterprises, Indore
+            </h1>
+            <p class="text-[11px] text-slate-400 font-medium truncate">
+              Truck Line-up &amp; Dispatch Tracker
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Connection Status Pill & Install App Button -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span
+            id="syncStatusPill"
+            title="Live Sync Room: GEETA-INDORE-2026"
+            class="text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300 whitespace-nowrap"
+          >
+            🟡 Connecting...
+          </span>
+          <button
+            id="installAppBtn"
+            onclick="handleInstallClick()"
+            class="text-[11px] font-extrabold px-2.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white whitespace-nowrap transition shadow-sm"
+          >
+            📲 Install App
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons Bar -->
+      <div class="grid grid-cols-3 gap-2 mt-3">
+        <button
+          onclick="openTruckModal()"
+          class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0f172a] font-extrabold text-xs py-2.5 px-2 rounded-xl shadow transition flex items-center justify-center gap-1"
+        >
+          <span>+ Add Truck</span>
+        </button>
+        <button
+          onclick="openWhatsAppSummaryModal()"
+          class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 font-bold text-xs py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1"
+        >
+          <span>📋 Summary</span>
+        </button>
+        <button
+          onclick="exportToCSV()"
+          class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-white border border-slate-700 font-bold text-xs py-2.5 px-2 rounded-xl transition flex items-center justify-center gap-1"
+        >
+          <span>📥 Excel CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN WORKSPACE                                                          -->
+  <!-- ======================================================================= -->
+  <main class="max-w-2xl mx-auto px-3.5 pt-3.5">
+    <!-- Search Bar -->
+    <div class="relative mb-2.5">
+      <input
+        type="text"
+        id="searchInput"
+        oninput="renderTruckList()"
+        placeholder="🔍 Truck No., Transport, Party/Unloading, Driver ya Jagah khojein..."
+        class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder-slate-400 shadow-sm focus:outline-none focus:border-amber-500"
+      />
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2.5">
+      <button
+        onclick="setFilterTab('ALL_ACTIVE', this)"
+        class="filter-tab bg-[#0f172a] text-white border border-[#0f172a] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition"
+      >
+        All Active (<span id="countAllActive">0</span>)
+      </button>
+      <button
+        onclick="setFilterTab('CALL_DUE', this)"
+        class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition"
+      >
+        ⚠️ Call Due (4h+) (<span id="countCallDue">0</span>)
+      </button>
+      <button
+        onclick="setFilterTab('AT_GATE_PALDA', this)"
+        class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition"
+      >
+        🏭 At Gate / Palda (<span id="countAtGate">0</span>)
+      </button>
+      <button
+        onclick="setFilterTab('UNLOADED', this)"
+        class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition"
+      >
+        ✅ Unloaded (<span id="countUnloaded">0</span>)
+      </button>
+    </div>
+
+    <!-- Dynamic Truck Line-up Cards Container -->
+    <div id="truckListContainer" class="space-y-3"></div>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: ADD / EDIT TRUCK MODAL                                         -->
+  <!-- ======================================================================= -->
+  <div id="truckModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 sm:p-5 max-h-[93vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <!-- Crisp Circular Split 'GE' Logo Badge -->
+          <div class="w-8 h-8 rounded-lg bg-white p-0.5 flex items-center justify-center border border-slate-200 shadow-sm shrink-0">
+            <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="geModalCircleClip">
+                  <circle cx="50" cy="50" r="44" />
+                </clipPath>
+              </defs>
+              <g clip-path="url(#geModalCircleClip)">
+                <path d="M 48.2 11.5 A 38.5 38.5 0 0 0 48.2 88.5" fill="none" stroke="#F25006" stroke-width="11" stroke-linecap="butt" />
+                <rect x="37.2" y="11.5" width="11" height="30" fill="#F25006" />
+                <rect x="24" y="48.5" width="24.2" height="11" fill="#F25006" />
+                <rect x="37.2" y="48.5" width="11" height="40" fill="#F25006" />
+                <path d="M 51.8 11.5 A 38.5 38.5 0 0 1 87.4 41" fill="none" stroke="#5B5D5F" stroke-width="11" stroke-linecap="butt" />
+                <rect x="51.8" y="11.5" width="11" height="77" fill="#5B5D5F" />
+                <rect x="51.8" y="44.5" width="41.7" height="11" fill="#5B5D5F" />
+                <path d="M 87.2 60 A 38.5 38.5 0 0 1 51.8 88.5" fill="none" stroke="#5B5D5F" stroke-width="11" stroke-linecap="butt" />
+              </g>
+            </svg>
+          </div>
+          <h2 id="truckModalTitle" class="text-base font-extrabold text-slate-900">Nayi Gaadi Add Karein</h2>
+        </div>
+        <button onclick="closeModal('truckModal')" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <input type="hidden" id="editTruckId" />
+
+      <div class="space-y-3">
+        <!-- Line-up Priority & Truck Number -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Line-up No. *</label>
+            <input
+              type="number"
+              id="fPriority"
+              min="1"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-black text-center bg-slate-50 focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Truck Number *</label>
+            <input
+              type="text"
+              id="fTruckNo"
+              oninput="formatTruckNumberInput(this)"
+              placeholder="MP09 HG 1234"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-extrabold uppercase focus:outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        <!-- Driver Name & Mobile Number -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Driver Name</label>
+            <input
+              type="text"
+              id="fDriver"
+              placeholder="Jaise: Ramesh Yadav"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Driver Mobile (10-digit)</label>
+            <input
+              type="tel"
+              id="fPhone"
+              maxlength="10"
+              placeholder="9876543210"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        <!-- Transport Name & Material / Maal Details -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Transport Name</label>
+            <input
+              type="text"
+              id="fTransport"
+              placeholder="Mahakal Roadlines / Raipur Transport"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Material / Maal Details</label>
+            <input
+              type="text"
+              id="fMaterial"
+              placeholder="HR Sheet, Angle, Beam, Plate, Pipe"
+              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        <!-- INDORE MEIN KAHAN JAYEGI (PARTY / UNLOADING JAGAH) -->
+        <div class="bg-purple-50/80 border border-purple-200 rounded-xl p-3">
+          <label class="block text-xs font-extrabold text-purple-950 mb-1">
+            🏭 Indore Mein Kahan Jayegi (Party / Unloading Jagah) *
+          </label>
+          <input
+            type="text"
+            id="fUnloadingPoint"
+            placeholder="Party ka naam ya unloading jagah likhein / chunein..."
+            class="w-full border border-purple-300 rounded-xl px-3 py-2 text-sm font-bold bg-white text-slate-900 focus:outline-none focus:border-purple-600"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Palda Godown'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Palda Godown</button>
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Sanwer Road'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Sanwer Road</button>
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Pithampur'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Pithampur</button>
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Dewas Naka'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Dewas Naka</button>
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Lasudia Mori'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Lasudia Mori</button>
+            <button type="button" onclick="document.getElementById('fUnloadingPoint').value='Nemawar Road'" class="text-[11px] font-bold bg-white hover:bg-purple-100 active:bg-purple-200 text-purple-900 border border-purple-200 px-2.5 py-1 rounded-lg transition">Nemawar Road</button>
+          </div>
+        </div>
+
+        <!-- FREIGHT (BHADA) CALCULATOR -->
+        <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2.5">
+          <div class="text-[11px] font-extrabold text-amber-950 uppercase tracking-wider">
+            💰 Freight (Bhada) Calculator
+          </div>
+
+          <!-- Toggle: Per Ton vs Fixed Bhada -->
+          <div class="grid grid-cols-2 gap-1.5 bg-amber-100/80 p-1 rounded-xl border border-amber-200">
+            <button
+              type="button"
+              id="btnModePerTon"
+              onclick="setFreightMode('PER_TON')"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold bg-[#0f172a] text-white shadow-sm transition"
+            >
+              Per Ton (₹/Ton × Weight)
+            </button>
+            <button
+              type="button"
+              id="btnModeFixed"
+              onclick="setFreightMode('FIXED')"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white/60 transition"
+            >
+              Fixed Bhada (₹)
+            </button>
+          </div>
+          <input type="hidden" id="fFreightMode" value="PER_TON" />
+
+          <!-- Weight (Tons) & Rate per Ton -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Weight (Tons)</label>
+              <input
+                type="number"
+                id="fWeightTons"
+                step="0.01"
+                min="0"
+                oninput="recalculateFreightForm()"
+                placeholder="Jaise: 25.5"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div id="ratePerTonFieldBox">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Rate per Ton (₹)</label>
+              <input
+                type="number"
+                id="fRatePerTon"
+                step="1"
+                min="0"
+                oninput="recalculateFreightForm()"
+                placeholder="Jaise: 1450"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <!-- Total Freight & Advance Paid -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label id="totalFreightFieldLabel" class="block text-xs font-bold text-slate-700 mb-1">Total Freight (Auto ₹)</label>
+              <input
+                type="number"
+                id="fTotalFreight"
+                min="0"
+                oninput="recalculateFreightForm()"
+                placeholder="0"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-extrabold bg-slate-100 text-slate-900 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Advance Paid (₹)</label>
+              <input
+                type="number"
+                id="fAdvance"
+                min="0"
+                oninput="recalculateFreightForm()"
+                placeholder="0"
+                class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <!-- Payment Status & Auto Baaki Bhada -->
+          <div class="grid grid-cols-2 gap-2.5 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Payment Status</label>
+              <select
+                id="fPaymentStatus"
+                onchange="recalculateFreightForm()"
+                class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-extrabold bg-white focus:outline-none focus:border-amber-500"
+              >
+                <option value="To Pay (Baaki)">To Pay (Baaki)</option>
+                <option value="Advance Paid">Advance Paid</option>
+                <option value="Full Paid">Full Paid</option>
+              </select>
+            </div>
+            <div class="bg-amber-100 border border-amber-300 rounded-xl px-3 py-2">
+              <div class="text-[10px] font-bold text-amber-900">Baaki Bhada (Balance)</div>
+              <div id="formBaakiDisplay" class="text-sm font-black text-amber-950">₹0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Initial Current Jagah (Default: Raipur / Durg) -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Current Jagah (Location)</label>
+          <input
+            type="text"
+            id="fJagah"
+            value="Raipur / Durg"
+            placeholder="Jagah likhein ya niche se chunein..."
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-500"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" onclick="document.getElementById('fJagah').value='Raipur / Durg'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Raipur / Durg</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Nagpur'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Nagpur</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Betul'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Betul</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Harda'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Harda</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Nemawar / Kannod'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Nemawar / Kannod</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Khategaon / Chapda'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Khategaon / Chapda</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Palda / Indore'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Palda / Indore</button>
+            <button type="button" onclick="document.getElementById('fJagah').value='Company Gate'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-lg">Company Gate</button>
+          </div>
+        </div>
+
+        <!-- Indore ETA -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Indore ETA</label>
+          <input
+            type="text"
+            id="fEta"
+            placeholder="ETA likhein ya niche se chunein..."
+            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-500"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" onclick="document.getElementById('fEta').value='Indore Pahunch Gayi'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">Indore Pahunch Gayi</button>
+            <button type="button" onclick="document.getElementById('fEta').value='1–2 Ghante Mein'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">1–2 Ghante Mein</button>
+            <button type="button" onclick="document.getElementById('fEta').value='Aaj Dopahar Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">Aaj Dopahar Tak</button>
+            <button type="button" onclick="document.getElementById('fEta').value='Aaj Shaam Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">Aaj Shaam Tak</button>
+            <button type="button" onclick="document.getElementById('fEta').value='Aaj Raat Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">Aaj Raat Tak</button>
+            <button type="button" onclick="document.getElementById('fEta').value='Kal Subah Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-2 py-1 rounded-lg">Kal Subah Tak</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 justify-end mt-5 pt-3 border-t border-slate-100">
+        <button onclick="closeModal('truckModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs">
+          Cancel
+        </button>
+        <button onclick="saveTruckForm()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-extrabold text-xs shadow-sm">
+          Save Gaadi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: QUICK 'UPDATE JAGAH / ETA' MODAL (HARDA-NEMAWAR ROUTE)         -->
+  <!-- ======================================================================= -->
+  <div id="quickUpdateModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="text-base font-extrabold text-slate-900">📝 Update Jagah / ETA</h2>
+        <button onclick="closeModal('quickUpdateModal')" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <p id="quTruckLabel" class="text-xs font-extrabold text-[#F25006] mb-3"></p>
+      <input type="hidden" id="quTruckId" />
+
+      <div class="space-y-3.5">
+        <!-- Abhi Gaadi Kaha Hai (Current Jagah) -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Abhi Gaadi Kaha Hai (Current Jagah)</label>
+          <input
+            type="text"
+            id="quJagahInput"
+            placeholder="Harda–Nemawar route stop chunein ya likhein..."
+            class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-blue-500"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Raipur / Durg'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Raipur / Durg</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Nagpur'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Nagpur</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Betul'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Betul</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Harda'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Harda</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Nemawar / Kannod'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Nemawar / Kannod</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Khategaon / Chapda'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Khategaon / Chapda</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Palda / Indore'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Palda / Indore</button>
+            <button type="button" onclick="document.getElementById('quJagahInput').value='Company Gate'" class="text-[11px] font-bold bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-800 border border-slate-200 px-2.5 py-1.5 rounded-lg transition">Company Gate</button>
+          </div>
+        </div>
+
+        <!-- Indore Kab Pahuchegi (Indore ETA) -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Indore Kab Pahuchegi (Indore ETA)</label>
+          <input
+            type="text"
+            id="quEtaInput"
+            placeholder="Indore ETA chunein ya likhein..."
+            class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-blue-500"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" onclick="document.getElementById('quEtaInput').value='Indore Pahunch Gayi'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">Indore Pahunch Gayi</button>
+            <button type="button" onclick="document.getElementById('quEtaInput').value='1–2 Ghante Mein'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">1–2 Ghante Mein</button>
+            <button type="button" onclick="document.getElementById('quEtaInput').value='Aaj Dopahar Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">Aaj Dopahar Tak</button>
+            <button type="button" onclick="document.getElementById('quEtaInput').value='Aaj Shaam Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">Aaj Shaam Tak</button>
+            <button type="button" onclick="document.getElementById('quEtaInput').value='Aaj Raat Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">Aaj Raat Tak</button>
+            <button type="button" onclick="document.getElementById('quEtaInput').value='Kal Subah Tak'" class="text-[11px] font-bold bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-lg transition">Kal Subah Tak</button>
+          </div>
+        </div>
+
+        <!-- 4-Hour Call Timer Reset Checkbox (Checked by Default) -->
+        <label class="flex items-center gap-2.5 bg-emerald-50 border border-emerald-200 rounded-xl p-3 cursor-pointer">
+          <input type="checkbox" id="quResetCallTimer" checked class="w-4 h-4 accent-emerald-600 shrink-0" />
+          <span class="text-xs font-bold text-emerald-950">
+            Abhi Driver se Baat Hui (4-Hour Call Timer Reset Karein)
+          </span>
+        </label>
+      </div>
+
+      <div class="flex gap-2 justify-end mt-5">
+        <button onclick="closeModal('quickUpdateModal')" class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs">
+          Cancel
+        </button>
+        <button onclick="saveQuickUpdate()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs shadow-sm">
+          Save Update
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: WHATSAPP SUMMARY REPORT MODAL                                  -->
+  <!-- ======================================================================= -->
+  <div id="summaryModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-extrabold text-slate-900">📋 WhatsApp Dispatch &amp; Line-up Report</h2>
+        <button onclick="closeModal('summaryModal')" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <textarea
+        id="summaryPreviewText"
+        rows="11"
+        readonly
+        class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-800 focus:outline-none"
+      ></textarea>
+      <div class="grid grid-cols-2 gap-2 mt-3.5">
+        <button
+          onclick="copySummaryToClipboard()"
+          class="bg-[#0f172a] hover:bg-slate-800 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition"
+        >
+          📋 Copy Summary
+        </button>
+        <a
+          id="whatsappDirectLink"
+          href="https://wa.me/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl text-center transition"
+        >
+          💬 Share on WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: DELETE CONFIRMATION MODAL                                      -->
+  <!-- ======================================================================= -->
+  <div id="deleteModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <h2 class="text-base font-extrabold text-slate-900 mb-1">Gaadi Delete Karein?</h2>
+      <p id="deleteConfirmText" class="text-xs text-slate-600 mb-4"></p>
+      <input type="hidden" id="deleteTruckId" />
+      <div class="flex gap-2 justify-end">
+        <button onclick="closeModal('deleteModal')" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-bold text-xs">
+          Cancel
+        </button>
+        <button onclick="executeDeleteTruck()" class="px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs">
+          Haan, Delete Karein
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: INSTALL APP HELP MODAL (FALLBACK FOR iOS / MANUAL CHROME)      -->
+  <!-- ======================================================================= -->
+  <div id="installHelpModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow border border-slate-200">
+            <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <clipPath id="geInstallCircleClip">
+                  <circle cx="50" cy="50" r="44" />
+                </clipPath>
+              </defs>
+              <g clip-path="url(#geInstallCircleClip)">
+                <path d="M 48.2 11.5 A 38.5 38.5 0 0 0 48.2 88.5" fill="none" stroke="#F25006" stroke-width="11" stroke-linecap="butt" />
+                <rect x="37.2" y="11.5" width="11" height="30" fill="#F25006" />
+                <rect x="24" y="48.5" width="24.2" height="11" fill="#F25006" />
+                <rect x="37.2" y="48.5" width="11" height="40" fill="#F25006" />
+                <path d="M 51.8 11.5 A 38.5 38.5 0 0 1 87.4 41" fill="none" stroke="#5B5D5F" stroke-width="11" stroke-linecap="butt" />
+                <rect x="51.8" y="11.5" width="11" height="77" fill="#5B5D5F" />
+                <rect x="51.8" y="44.5" width="41.7" height="11" fill="#5B5D5F" />
+                <path d="M 87.2 60 A 38.5 38.5 0 0 1 51.8 88.5" fill="none" stroke="#5B5D5F" stroke-width="11" stroke-linecap="butt" />
+              </g>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">App Install Karein</h2>
+            <p class="text-[11px] text-slate-500 font-medium">Geeta Enterprises Home Screen Icon</p>
+          </div>
+        </div>
+        <button onclick="closeModal('installHelpModal')" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5 text-xs text-slate-700 my-3">
+        <div class="flex items-start gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#0f172a] text-amber-400 font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span>Android Chrome mein upar right corner par <b>3 dots (⋮)</b> (ya iPhone Safari mein <b>Share ⬆️</b>) par tap karein.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-5 h-5 rounded-full bg-[#0f172a] text-amber-400 font-extrabold text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span>Menu mein <b>"Install app"</b> ya <b>"Add to Home screen"</b> chunein aur <b>Install</b> daba dein.</span>
+        </div>
+      </div>
+      <button onclick="closeModal('installHelpModal')" class="w-full py-2.5 rounded-xl bg-[#0f172a] text-white font-extrabold text-xs">
+        Thik Hai
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST MESSAGE BANNER -->
+  <div id="toastBanner" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-[#0f172a] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap border border-slate-700"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & APPLICATION STATE (EMPTY ON INITIAL LOAD)
+    // =========================================================================
+    const LOCAL_STORAGE_KEY = 'geeta_enterprises_trucks_v4';
+    const SYNC_CHANNEL = 'GEETA-INDORE-2026';
+    const MQTT_TOPIC = 'geeta-enterprises-indore/trucks/GEETA-INDORE-2026';
+    const MQTT_BROKER_HOST = 'broker.emqx.io';
+    const MQTT_BROKER_PORT = 8084;
+    const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+
+    let trucks = [];
+    let activeFilter = 'ALL_ACTIVE';
+    let mqttClient = null;
+    let mqttConnected = false;
+    let deferredPrompt = null;
+    let lastSyncedPayloadHash = '';
+
+    // =========================================================================
+    // 1. EXACT CIRCULAR SPLIT 'GE' LOGO CANVAS RENDERER & DYNAMIC PWA MANIFEST
+    // =========================================================================
+    function generateGeLogoPngDataUrl(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Clean solid white background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, size, size);
+
+      const scale = size / 100;
+      ctx.save();
+      ctx.scale(scale, scale);
+
+      // Circular clip boundary centered at (50,50) with radius 44
+      ctx.beginPath();
+      ctx.arc(50, 50, 44, 0, Math.PI * 2);
+      ctx.clip();
+
+      // LEFT HALF: VIBRANT ORANGE (#F25006) 'G'
+      ctx.strokeStyle = '#F25006';
+      ctx.fillStyle = '#F25006';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'butt';
+
+      // Outer left semicircular arc
+      ctx.beginPath();
+      ctx.arc(48.2, 50, 38.5, -Math.PI / 2, Math.PI / 2, true);
+      ctx.stroke();
+
+      // Upper vertical center spine (closed upper D-loop)
+      ctx.fillRect(37.2, 11.5, 11, 30);
+
+      // Lower inward horizontal crossbar
+      ctx.fillRect(24, 48.5, 24.2, 11);
+
+      // Lower vertical spine (closed lower curve)
+      ctx.fillRect(37.2, 48.5, 11, 40);
+
+      // RIGHT HALF: CHARCOAL GREY (#5B5D5F) 'E'
+      ctx.strokeStyle = '#5B5D5F';
+      ctx.fillStyle = '#5B5D5F';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'butt';
+
+      // Closed upper D-loop ending at y=41 above horizontal white gap
+      const upperEndAngle = Math.asin((41 - 50) / 38.5);
+      ctx.beginPath();
+      ctx.arc(51.8, 50, 38.5, -Math.PI / 2, upperEndAngle, false);
+      ctx.stroke();
+
+      // Vertical center spine on right of split gap
+      ctx.fillRect(51.8, 11.5, 11, 77);
+
+      // Horizontal middle bar
+      ctx.fillRect(51.8, 44.5, 41.7, 11);
+
+      // Open bottom curve starting at y=60
+      const lowerStartAngle = Math.asin((60 - 50) / 38.5);
+      ctx.beginPath();
+      ctx.arc(51.8, 50, 38.5, lowerStartAngle, Math.PI / 2, false);
+      ctx.stroke();
+
+      ctx.restore();
+      return canvas.toDataURL('image/png');
+    }
+
+    function initDynamicPwaAssets() {
+      try {
+        const icon192 = generateGeLogoPngDataUrl(192);
+        const icon512 = generateGeLogoPngDataUrl(512);
+
+        const faviconEl = document.getElementById('appFavicon');
+        if (faviconEl) faviconEl.href = icon192;
+
+        const appleIconEl = document.getElementById('appleTouchIcon');
+        if (appleIconEl) appleIconEl.href = icon512;
+
+        const manifest = {
+          name: 'Geeta Enterprises',
+          short_name: 'Geeta Enterprises',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#FFFFFF',
+          theme_color: '#0f172a',
+          orientation: 'portrait',
+          icons: [
+            {
+              src: icon192,
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any maskable'
+            },
+            {
+              src: icon512,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestEl = document.getElementById('appManifestLink');
+        if (manifestEl) manifestEl.href = manifestUrl;
+      } catch (e) {}
+    }
+
+    initDynamicPwaAssets();
+
+    // =========================================================================
+    // PWA INSTALL PROMPT HANDLERS
+    // =========================================================================
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      const btn = document.getElementById('installAppBtn');
+      if (btn) btn.classList.add('hidden');
+      showToast('✅ Geeta Enterprises App Install Ho Gaya!');
+    });
+
+    async function handleInstallClick() {
+      if (deferredPrompt) {
+        try {
+          deferredPrompt.prompt();
+          const choice = await deferredPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            deferredPrompt = null;
+          }
+          return;
+        } catch (err) {}
+      }
+      openModal('installHelpModal');
+    }
+
+    function hideInstallIfStandalone() {
+      const isStandalone =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      if (isStandalone) {
+        const btn = document.getElementById('installAppBtn');
+        if (btn) btn.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // TOAST & CLIPBOARD HELPERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg);
+      } catch (e) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => {});
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. LOCALSTORAGE & ZERO-CONFIG MQTT LIVE SYNC
+    // =========================================================================
+    function loadTrucksFromStorage() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (raw !== null) {
+          const parsed = JSON.parse(raw);
+          trucks = Array.isArray(parsed) ? parsed : [];
+        } else {
+          trucks = [];
+        }
+      } catch (e) {
+        trucks = [];
+      }
+    }
+
+    function saveTrucksToStorage() {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(trucks));
+      } catch (e) {}
+    }
+
+    function syncAndRender() {
+      saveTrucksToStorage();
+      renderTruckList();
+      publishRetainedMqttState();
+    }
+
+    function updateConnectionPill(state) {
+      const pill = document.getElementById('syncStatusPill');
+      if (!pill) return;
+      if (state === 'LIVE') {
+        mqttConnected = true;
+        pill.textContent = '🟢 Live Sync';
+        pill.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/20 text-emerald-300 whitespace-nowrap';
+      } else if (state === 'CONNECTING') {
+        mqttConnected = false;
+        pill.textContent = '🟡 Connecting...';
+        pill.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300 whitespace-nowrap';
+      } else {
+        mqttConnected = false;
+        pill.textContent = '🔴 Offline';
+        pill.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-full border border-red-400/40 bg-red-500/20 text-red-300 whitespace-nowrap';
+      }
+    }
+
+    function initMqttSync() {
+      if (!navigator.onLine) {
+        updateConnectionPill('OFFLINE');
+        return;
+      }
+      if (typeof Paho === 'undefined' || !Paho.MQTT) {
+        updateConnectionPill('OFFLINE');
+        return;
+      }
+
+      updateConnectionPill('CONNECTING');
+      try {
+        const clientId = 'geeta_indore_' + Math.random().toString(16).slice(2, 10);
+        mqttClient = new Paho.MQTT.Client(MQTT_BROKER_HOST, MQTT_BROKER_PORT, '/mqtt', clientId);
+
+        mqttClient.onConnectionLost = function () {
+          updateConnectionPill(navigator.onLine ? 'CONNECTING' : 'OFFLINE');
+          setTimeout(initMqttSync, 4000);
+        };
+
+        mqttClient.onMessageArrived = function (message) {
+          try {
+            const raw = message.payloadString;
+            if (!raw || raw === lastSyncedPayloadHash) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.trucks)) {
+              lastSyncedPayloadHash = raw;
+              trucks = parsed.trucks;
+              saveTrucksToStorage();
+              renderTruckList();
+            }
+          } catch (err) {}
+        };
+
+        mqttClient.connect({
+          useSSL: true,
+          timeout: 8,
+          keepAliveInterval: 30,
+          onSuccess: function () {
+            updateConnectionPill('LIVE');
+            mqttClient.subscribe(MQTT_TOPIC, { qos: 1 });
+          },
+          onFailure: function () {
+            updateConnectionPill(navigator.onLine ? 'CONNECTING' : 'OFFLINE');
+            setTimeout(initMqttSync, 5000);
+          }
+        });
+      } catch (e) {
+        updateConnectionPill('OFFLINE');
+      }
+    }
+
+    function publishRetainedMqttState() {
+      if (!mqttClient || !mqttConnected) return;
+      try {
+        const payload = JSON.stringify({
+          channel: SYNC_CHANNEL,
+          trucks,
+          updatedAt: Date.now()
+        });
+        lastSyncedPayloadHash = payload;
+        const msg = new Paho.MQTT.Message(payload);
+        msg.destinationName = MQTT_TOPIC;
+        msg.qos = 1;
+        msg.retained = true;
+        mqttClient.send(msg);
+      } catch (e) {}
+    }
+
+    window.addEventListener('online', () => initMqttSync());
+    window.addEventListener('offline', () => updateConnectionPill('OFFLINE'));
+
+    // =========================================================================
+    // FORMATTING & 4-HOUR CALL REMINDER HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    function formatINR(val) {
+      const n = Math.max(0, Number(val) || 0);
+      return '₹' + n.toLocaleString('en-IN');
+    }
+
+    function getCallTimerStatus(truck) {
+      if (truck.unloaded) {
+        return { overdue: false, label: 'Unloaded', remainingText: '' };
+      }
+      const refTime = truck.lastCallTime || truck.createdAt || Date.now();
+      const elapsed = Math.max(0, Date.now() - refTime);
+      const remaining = FOUR_HOURS_MS - elapsed;
+
+      if (remaining <= 0) {
+        const overdueMins = Math.floor(Math.abs(remaining) / 60000);
+        const h = Math.floor(overdueMins / 60);
+        const m = overdueMins % 60;
+        const overStr = h > 0 ? `${h}h ${m}m overdue` : `${m}m overdue`;
+        return {
+          overdue: true,
+          label: `⚠️ Call Due! (${overStr})`,
+          remainingText: overStr
+        };
+      }
+
+      const remMins = Math.ceil(remaining / 60000);
+      const h = Math.floor(remMins / 60);
+      const m = remMins % 60;
+      const remStr = h > 0 ? `${h}h ${m}m baaki` : `${m}m baaki`;
+      return {
+        overdue: false,
+        label: `⏱️ Next Call: ${remStr}`,
+        remainingText: remStr
+      };
+    }
+
+    function isAtGateOrPalda(truck) {
+      const loc = (truck.jagah || '').toLowerCase();
+      const eta = (truck.eta || '').toLowerCase();
+      return (
+        loc.includes('gate') ||
+        loc.includes('palda') ||
+        loc.includes('indore') ||
+        eta.includes('pahunch gayi')
+      );
+    }
+
+    function formatClockTime(ts) {
+      if (!ts) return '-';
+      try {
+        return new Date(ts).toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+      } catch (e) {
+        return '-';
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDER TRUCK LINE-UP CARDS & FILTER TABS
+    // =========================================================================
+    function renderTruckList() {
+      const container = document.getElementById('truckListContainer');
+      if (!container) return;
+
+      const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+
+      const activeTrucks = trucks.filter((t) => !t.unloaded);
+      const callDueTrucks = activeTrucks.filter((t) => getCallTimerStatus(t).overdue);
+      const gatePaldaTrucks = activeTrucks.filter((t) => isAtGateOrPalda(t));
+      const unloadedTrucks = trucks.filter((t) => t.unloaded);
+
+      document.getElementById('countAllActive').textContent = activeTrucks.length;
+      document.getElementById('countCallDue').textContent = callDueTrucks.length;
+      document.getElementById('countAtGate').textContent = gatePaldaTrucks.length;
+      document.getElementById('countUnloaded').textContent = unloadedTrucks.length;
+
+      let tabList = activeTrucks;
+      if (activeFilter === 'CALL_DUE') tabList = callDueTrucks;
+      else if (activeFilter === 'AT_GATE_PALDA') tabList = gatePaldaTrucks;
+      else if (activeFilter === 'UNLOADED') tabList = unloadedTrucks;
+
+      const filtered = tabList.filter((t) => {
+        if (!query) return true;
+        return (
+          (t.truckNo || '').toLowerCase().includes(query) ||
+          (t.transport || '').toLowerCase().includes(query) ||
+          (t.unloadingPoint || '').toLowerCase().includes(query) ||
+          (t.driver || '').toLowerCase().includes(query) ||
+          (t.phone || '').toLowerCase().includes(query) ||
+          (t.material || '').toLowerCase().includes(query) ||
+          (t.jagah || '').toLowerCase().includes(query) ||
+          (t.eta || '').toLowerCase().includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
+            <div class="text-4xl mb-2">🚛</div>
+            <h3 class="text-sm font-extrabold text-slate-800">Abhi koi gaadi line-up mein nahi hai.</h3>
+            <p class="text-xs text-slate-500 mt-1 mb-4">+ Add Truck se nayi gaadi jodein.</p>
+            <button
+              onclick="openTruckModal()"
+              class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0f172a] font-extrabold text-xs px-5 py-2.5 rounded-xl shadow transition"
+            >
+              + Add Truck
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((t) => {
+          const queueIndex = trucks.findIndex((item) => item.id === t.id);
+          const callStatus = getCallTimerStatus(t);
+          const lastCallRef = t.lastCallTime || t.createdAt;
+
+          const freightMode = t.freightMode || 'PER_TON';
+          const weightTons = Math.max(0, Number(t.weightTons) || 0);
+          const ratePerTon = Math.max(0, Number(t.ratePerTon) || 0);
+          const totalFreight = Math.max(0, Number(t.totalFreight) || 0);
+          const advance = Math.max(0, Number(t.advance) || 0);
+          const baaki = Math.max(0, totalFreight - advance);
+          const payStatus = t.paymentStatus || 'To Pay (Baaki)';
+          const isFullPaid = payStatus === 'Full Paid';
+          const hasFreightInfo = totalFreight > 0 || advance > 0 || ratePerTon > 0;
+
+          return `
+            <div class="bg-white rounded-2xl p-3.5 border ${
+              callStatus.overdue
+                ? 'border-red-500 ring-2 ring-red-200 bg-red-50/20'
+                : t.unloaded
+                  ? 'border-emerald-300 bg-emerald-50/20'
+                  : 'border-slate-200'
+            } shadow-sm">
+              <!-- Top Row: Line-up Serial (#1, #2...), ▲/▼ Reorder, Truck No, Transport Badge, Edit & Delete -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="flex flex-col items-center gap-1 shrink-0">
+                    <div class="w-9 h-9 rounded-xl bg-[#0f172a] text-amber-400 font-black text-sm flex items-center justify-center shadow-sm">
+                      #${queueIndex + 1}
+                    </div>
+                    <div class="flex gap-1">
+                      <button
+                        onclick="moveTruckQueue(${queueIndex}, -1)"
+                        title="Line-up Upar Karein"
+                        class="w-6 h-6 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-[10px] font-black active:bg-slate-200"
+                      >▲</button>
+                      <button
+                        onclick="moveTruckQueue(${queueIndex}, 1)"
+                        title="Line-up Neeche Karein"
+                        class="w-6 h-6 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-[10px] font-black active:bg-slate-200"
+                      >▼</button>
+                    </div>
+                  </div>
+
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-base font-black text-slate-900 tracking-tight">
+                        ${escapeHtml(t.truckNo)}
+                      </span>
+                      ${
+                        t.transport
+                          ? `<span class="text-[10px] font-extrabold bg-orange-50 text-[#F25006] border border-orange-200 px-2 py-0.5 rounded-md truncate max-w-[180px]">
+                              🚛 ${escapeHtml(t.transport)}
+                            </span>`
+                          : ''
+                      }
+                    </div>
+                    <div class="text-xs text-slate-600 font-semibold mt-0.5 truncate">
+                      👤 ${escapeHtml(t.driver || 'Driver')} ${t.phone ? `• ${escapeHtml(t.phone)}` : ''}
+                    </div>
+                    ${
+                      t.material || weightTons > 0
+                        ? `<div class="text-xs text-slate-800 font-bold mt-1">
+                            📦 ${escapeHtml(t.material || 'Maal')}${weightTons > 0 ? ` <span class="text-slate-500">(${weightTons} Tons)</span>` : ''}
+                          </div>`
+                        : ''
+                    }
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  <button
+                    onclick="openTruckModal('${t.id}')"
+                    title="Edit"
+                    class="px-2 h-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-extrabold active:bg-slate-200"
+                  >✏️ Edit</button>
+                  <button
+                    onclick="promptDeleteTruck('${t.id}')"
+                    title="Delete"
+                    class="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 text-xs active:bg-red-100"
+                  >🗑️</button>
+                </div>
+              </div>
+
+              <!-- Highlighted Badge: Indore Mein Kahan Jayegi (Party / Unloading Jagah) -->
+              <div class="mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-purple-50 border border-purple-200">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-extrabold text-purple-700 uppercase tracking-wide">
+                    🏭 Indore Mein Kahan Jayegi (Unloading / Party)
+                  </div>
+                  <div class="text-xs sm:text-sm font-black text-purple-950 truncate mt-0.5">
+                    ${escapeHtml(t.unloadingPoint || 'Unloading Jagah Set Nahi')}
+                  </div>
+                </div>
+                <span class="text-[10px] font-extrabold bg-purple-600 text-white px-2 py-0.5 rounded-md shrink-0">
+                  Indore Drop
+                </span>
+              </div>
+
+              <!-- 4-Hour Call Countdown Strip -->
+              <div class="mt-2 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border ${
+                callStatus.overdue
+                  ? 'animate-call-due bg-red-600 text-white border-red-700'
+                  : t.unloaded
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-slate-100 text-slate-700 border-slate-200'
+              }">
+                <span class="text-xs font-extrabold">${escapeHtml(callStatus.label)}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold opacity-90">Last: ${escapeHtml(formatClockTime(lastCallRef))}</span>
+                  ${
+                    !t.unloaded
+                      ? `<button
+                          onclick="resetCallTimer('${t.id}')"
+                          title="4-Hour Timer Reset Karein"
+                          class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${
+                            callStatus.overdue
+                              ? 'bg-white text-red-700'
+                              : 'bg-slate-800 text-white'
+                          } active:scale-95 transition"
+                        >🔄 Reset</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <!-- Current Jagah & Indore ETA -->
+              <div class="grid grid-cols-2 gap-2 mt-2 bg-blue-50/70 border border-blue-100 rounded-xl p-2">
+                <div class="bg-white rounded-lg px-2.5 py-1.5 border border-blue-100">
+                  <div class="text-[10px] font-bold text-slate-400">📍 Current Jagah</div>
+                  <div class="text-xs font-extrabold text-slate-900 mt-0.5">${escapeHtml(t.jagah || 'Raipur / Durg')}</div>
+                </div>
+                <div class="bg-white rounded-lg px-2.5 py-1.5 border border-blue-100">
+                  <div class="text-[10px] font-bold text-slate-400">🕒 Indore ETA</div>
+                  <div class="text-xs font-extrabold text-slate-900 mt-0.5">${escapeHtml(t.eta || 'Set nahi')}</div>
+                </div>
+              </div>
+
+              <!-- Freight (Bhada) Status Box -->
+              <div class="mt-2 rounded-xl p-2.5 border border-slate-200 bg-slate-50/80">
+                ${
+                  hasFreightInfo
+                    ? `<div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="text-xs font-bold text-slate-800">
+                          💰 Total Freight: <span class="font-black text-slate-950">${formatINR(totalFreight)}</span>
+                        </div>
+                        ${
+                          isFullPaid
+                            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300">✅ Full Paid</span>`
+                            : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">${escapeHtml(payStatus)}</span>`
+                        }
+                      </div>
+                      ${
+                        freightMode === 'PER_TON' && (weightTons > 0 || ratePerTon > 0)
+                          ? `<div class="text-[11px] font-bold text-amber-900 bg-amber-100/70 border border-amber-200 rounded-lg px-2 py-1 mt-1.5">
+                              ⚖️ ${weightTons} Tons × ${formatINR(ratePerTon)}/Ton
+                            </div>`
+                          : ''
+                      }
+                      <div class="flex items-center justify-between text-xs mt-1.5 pt-1.5 border-t border-slate-200/80">
+                        <span class="text-slate-600 font-semibold">Advance: <b class="text-slate-900">${formatINR(advance)}</b></span>
+                        <span class="font-black ${isFullPaid ? 'text-emerald-700' : 'text-red-700'}">
+                          Baaki Bhada: ${isFullPaid ? '₹0' : formatINR(baaki)}
+                        </span>
+                      </div>`
+                    : `<div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+                        <span>💰 Bhada: Enter nahi kiya</span>
+                        <button onclick="openTruckModal('${t.id}')" class="text-amber-700 font-extrabold underline">+ Freight Add Karein</button>
+                      </div>`
+                }
+              </div>
+
+              <!-- Card Action Buttons -->
+              <div class="grid grid-cols-3 gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100">
+                ${
+                  t.phone
+                    ? `<a
+                        href="tel:${escapeHtml(t.phone)}"
+                        onclick="handleCallDriverTap('${t.id}')"
+                        class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-extrabold text-[11px] py-2.5 px-1.5 rounded-xl text-center transition shadow-sm flex items-center justify-center"
+                      >
+                        📞 Call Driver
+                      </a>`
+                    : `<button disabled class="bg-slate-100 text-slate-400 font-bold text-[11px] py-2.5 px-1.5 rounded-xl cursor-not-allowed">
+                        📞 No Number
+                      </button>`
+                }
+                <button
+                  onclick="openQuickUpdateModal('${t.id}')"
+                  class="bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-extrabold text-[11px] py-2.5 px-1.5 rounded-xl transition shadow-sm"
+                >
+                  📝 Update Jagah / ETA
+                </button>
+                <button
+                  onclick="toggleUnloadedStatus('${t.id}')"
+                  class="${
+                    t.unloaded
+                      ? 'bg-slate-800 text-amber-300 border border-slate-700'
+                      : 'bg-slate-100 hover:bg-emerald-50 text-slate-800 border border-slate-200'
+                  } active:scale-95 font-extrabold text-[11px] py-2.5 px-1.5 rounded-xl transition"
+                >
+                  ${t.unloaded ? '↩️ Re-Active' : '✅ Unloaded'}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // FILTER TABS, QUEUE REORDER, UNLOADED TOGGLE & CALL HANDLER
+    // =========================================================================
+    function setFilterTab(filterKey, btnEl) {
+      activeFilter = filterKey;
+      document.querySelectorAll('.filter-tab').forEach((btn) => {
+        btn.className =
+          'filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition';
+      });
+      if (btnEl) {
+        btnEl.className =
+          'filter-tab bg-[#0f172a] text-white border border-[#0f172a] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition';
+      }
+      renderTruckList();
+    }
+
+    function moveTruckQueue(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= trucks.length) return;
+      const temp = trucks[index];
+      trucks[index] = trucks[target];
+      trucks[target] = temp;
+      syncAndRender();
+    }
+
+    function toggleUnloadedStatus(id) {
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+      t.unloaded = !t.unloaded;
+      t.lastUpdatedAt = Date.now();
+      syncAndRender();
+      showToast(t.unloaded ? `✅ ${t.truckNo} Unloaded mark ho gayi` : `↩️ ${t.truckNo} wapas Active line-up mein`);
+    }
+
+    function resetCallTimer(id) {
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+      const now = Date.now();
+      t.lastCallTime = now;
+      t.lastUpdatedAt = now;
+      syncAndRender();
+      showToast(`⏱️ ${t.truckNo} ka 4-Hour Call Timer reset ho gaya`);
+    }
+
+    function handleCallDriverTap(id) {
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+      const now = Date.now();
+      t.lastCallTime = now;
+      t.lastUpdatedAt = now;
+      syncAndRender();
+      setTimeout(() => {
+        openQuickUpdateModal(id);
+      }, 650);
+    }
+
+    // =========================================================================
+    // 3. ADD / EDIT TRUCK MODAL & PER-TON FREIGHT LOGIC
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    }
+
+    function formatTruckNumberInput(inputEl) {
+      const val = inputEl.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '');
+      inputEl.value = val;
+    }
+
+    function setFreightMode(mode) {
+      document.getElementById('fFreightMode').value = mode;
+      const btnPerTon = document.getElementById('btnModePerTon');
+      const btnFixed = document.getElementById('btnModeFixed');
+      const rateBox = document.getElementById('ratePerTonFieldBox');
+      const totalInput = document.getElementById('fTotalFreight');
+      const totalLabel = document.getElementById('totalFreightFieldLabel');
+
+      if (mode === 'PER_TON') {
+        btnPerTon.className = 'py-1.5 px-2 rounded-lg text-[11px] font-extrabold bg-[#0f172a] text-white shadow-sm transition';
+        btnFixed.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white/60 transition';
+        rateBox.classList.remove('opacity-40', 'pointer-events-none');
+        totalInput.readOnly = true;
+        totalInput.classList.add('bg-slate-100');
+        totalInput.classList.remove('bg-white');
+        totalLabel.textContent = 'Total Freight (Auto ₹)';
+      } else {
+        btnFixed.className = 'py-1.5 px-2 rounded-lg text-[11px] font-extrabold bg-[#0f172a] text-white shadow-sm transition';
+        btnPerTon.className = 'py-1.5 px-2 rounded-lg text-[11px] font-bold text-slate-700 hover:bg-white/60 transition';
+        rateBox.classList.add('opacity-40', 'pointer-events-none');
+        totalInput.readOnly = false;
+        totalInput.classList.remove('bg-slate-100');
+        totalInput.classList.add('bg-white');
+        totalLabel.textContent = 'Total Freight (₹)';
+      }
+      recalculateFreightForm();
+    }
+
+    function recalculateFreightForm() {
+      const mode = document.getElementById('fFreightMode').value;
+      const totalInput = document.getElementById('fTotalFreight');
+      let totalFreight = 0;
+
+      if (mode === 'PER_TON') {
+        const wt = Math.max(0, parseFloat(document.getElementById('fWeightTons').value) || 0);
+        const rate = Math.max(0, parseFloat(document.getElementById('fRatePerTon').value) || 0);
+        totalFreight = Math.round(wt * rate);
+        totalInput.value = totalFreight > 0 ? totalFreight : '';
+      } else {
+        totalFreight = Math.max(0, Math.round(parseFloat(totalInput.value) || 0));
+      }
+
+      const advance = Math.max(0, Math.round(parseFloat(document.getElementById('fAdvance').value) || 0));
+      const payStatus = document.getElementById('fPaymentStatus').value;
+      const baakiEl = document.getElementById('formBaakiDisplay');
+
+      if (payStatus === 'Full Paid') {
+        baakiEl.textContent = '₹0 (✅ Full Paid)';
+      } else {
+        const baaki = Math.max(0, totalFreight - advance);
+        baakiEl.textContent = formatINR(baaki);
+      }
+    }
+
+    function openTruckModal(id = '') {
+      document.getElementById('editTruckId').value = id;
+      if (id) {
+        const idx = trucks.findIndex((item) => item.id === id);
+        const t = trucks[idx];
+        if (!t) return;
+
+        document.getElementById('truckModalTitle').textContent = 'Gaadi Details Edit Karein';
+        document.getElementById('fPriority').value = idx + 1;
+        document.getElementById('fTruckNo').value = t.truckNo || '';
+        document.getElementById('fDriver').value = t.driver || '';
+        document.getElementById('fPhone').value = t.phone || '';
+        document.getElementById('fTransport').value = t.transport || '';
+        document.getElementById('fMaterial').value = t.material || '';
+        document.getElementById('fUnloadingPoint').value = t.unloadingPoint || '';
+        document.getElementById('fJagah').value = t.jagah || 'Raipur / Durg';
+        document.getElementById('fEta').value = t.eta || '';
+
+        const mode = t.freightMode || 'PER_TON';
+        document.getElementById('fWeightTons').value = t.weightTons || '';
+        document.getElementById('fRatePerTon').value = t.ratePerTon || '';
+        document.getElementById('fTotalFreight').value = t.totalFreight || '';
+        document.getElementById('fAdvance').value = t.advance || '';
+        document.getElementById('fPaymentStatus').value = t.paymentStatus || 'To Pay (Baaki)';
+        setFreightMode(mode);
+      } else {
+        document.getElementById('truckModalTitle').textContent = 'Nayi Gaadi Add Karein';
+        document.getElementById('fPriority').value = trucks.length + 1;
+        document.getElementById('fTruckNo').value = '';
+        document.getElementById('fDriver').value = '';
+        document.getElementById('fPhone').value = '';
+        document.getElementById('fTransport').value = '';
+        document.getElementById('fMaterial').value = '';
+        document.getElementById('fUnloadingPoint').value = '';
+        document.getElementById('fJagah').value = 'Raipur / Durg';
+        document.getElementById('fEta').value = '';
+
+        document.getElementById('fWeightTons').value = '';
+        document.getElementById('fRatePerTon').value = '';
+        document.getElementById('fTotalFreight').value = '';
+        document.getElementById('fAdvance').value = '';
+        document.getElementById('fPaymentStatus').value = 'To Pay (Baaki)';
+        setFreightMode('PER_TON');
+      }
+      openModal('truckModal');
+    }
+
+    function saveTruckForm() {
+      const id = document.getElementById('editTruckId').value;
+      const priorityInput = Math.max(1, parseInt(document.getElementById('fPriority').value, 10) || trucks.length + 1);
+      const truckNo = document.getElementById('fTruckNo').value.trim().toUpperCase();
+      const driver = document.getElementById('fDriver').value.trim();
+      const phone = document.getElementById('fPhone').value.replace(/\D/g, '').slice(0, 10);
+      const transport = document.getElementById('fTransport').value.trim();
+      const material = document.getElementById('fMaterial').value.trim();
+      const unloadingPoint = document.getElementById('fUnloadingPoint').value.trim();
+      const jagah = document.getElementById('fJagah').value.trim() || 'Raipur / Durg';
+      const eta = document.getElementById('fEta').value.trim();
+
+      const freightMode = document.getElementById('fFreightMode').value;
+      const weightTons = Math.max(0, parseFloat(document.getElementById('fWeightTons').value) || 0);
+      const ratePerTon =
+        freightMode === 'PER_TON'
+          ? Math.max(0, Math.round(parseFloat(document.getElementById('fRatePerTon').value) || 0))
+          : 0;
+      const totalFreight =
+        freightMode === 'PER_TON'
+          ? Math.round(weightTons * ratePerTon)
+          : Math.max(0, Math.round(parseFloat(document.getElementById('fTotalFreight').value) || 0));
+      const advance = Math.max(0, Math.round(parseFloat(document.getElementById('fAdvance').value) || 0));
+      const paymentStatus = document.getElementById('fPaymentStatus').value;
+
+      if (!truckNo) {
+        showToast('⚠️ Truck Number daalna zaroori hai');
+        return;
+      }
+
+      const now = Date.now();
+      if (id) {
+        const oldIndex = trucks.findIndex((item) => item.id === id);
+        if (oldIndex === -1) return;
+        const existing = trucks[oldIndex];
+        const updatedTruck = {
+          ...existing,
+          truckNo,
+          driver,
+          phone,
+          transport,
+          material,
+          unloadingPoint,
+          freightMode,
+          weightTons,
+          ratePerTon,
+          totalFreight,
+          advance,
+          paymentStatus,
+          jagah,
+          eta,
+          lastUpdatedAt: now
+        };
+        trucks.splice(oldIndex, 1);
+        const targetIndex = Math.min(trucks.length, Math.max(0, priorityInput - 1));
+        trucks.splice(targetIndex, 0, updatedTruck);
+        showToast('✅ Gaadi details update ho gayi');
+      } else {
+        const newTruck = {
+          id: 'GE_' + now + '_' + Math.random().toString(36).slice(2, 6),
+          truckNo,
+          driver,
+          phone,
+          transport,
+          material,
+          unloadingPoint,
+          freightMode,
+          weightTons,
+          ratePerTon,
+          totalFreight,
+          advance,
+          paymentStatus,
+          jagah,
+          eta,
+          unloaded: false,
+          createdAt: now,
+          lastCallTime: now,
+          lastUpdatedAt: now
+        };
+        const targetIndex = Math.min(trucks.length, Math.max(0, priorityInput - 1));
+        trucks.splice(targetIndex, 0, newTruck);
+        showToast('✅ Nayi gaadi line-up mein add ho gayi');
+      }
+
+      closeModal('truckModal');
+      syncAndRender();
+    }
+
+    // =========================================================================
+    // 5. QUICK 'UPDATE JAGAH / ETA' MODAL
+    // =========================================================================
+    function openQuickUpdateModal(id) {
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+      document.getElementById('quTruckId').value = t.id;
+      document.getElementById('quTruckLabel').textContent = `${t.truckNo}${t.unloadingPoint ? ' • Drop: ' + t.unloadingPoint : ''}`;
+      document.getElementById('quJagahInput').value = t.jagah || 'Raipur / Durg';
+      document.getElementById('quEtaInput').value = t.eta || '';
+      document.getElementById('quResetCallTimer').checked = true;
+      openModal('quickUpdateModal');
+    }
+
+    function saveQuickUpdate() {
+      const id = document.getElementById('quTruckId').value;
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+
+      const now = Date.now();
+      t.jagah = document.getElementById('quJagahInput').value.trim();
+      t.eta = document.getElementById('quEtaInput').value.trim();
+      t.lastUpdatedAt = now;
+      if (document.getElementById('quResetCallTimer').checked) {
+        t.lastCallTime = now;
+      }
+
+      closeModal('quickUpdateModal');
+      syncAndRender();
+      showToast('✅ Jagah aur ETA update ho gaya');
+    }
+
+    // =========================================================================
+    // DELETE TRUCK CONFIRMATION
+    // =========================================================================
+    function promptDeleteTruck(id) {
+      const t = trucks.find((item) => item.id === id);
+      if (!t) return;
+      document.getElementById('deleteTruckId').value = t.id;
+      document.getElementById('deleteConfirmText').textContent = `Kya aap gaadi ${t.truckNo} ka record list se hatana chahte hain?`;
+      openModal('deleteModal');
+    }
+
+    function executeDeleteTruck() {
+      const id = document.getElementById('deleteTruckId').value;
+      trucks = trucks.filter((t) => t.id !== id);
+      closeModal('deleteModal');
+      syncAndRender();
+      showToast('🗑️ Gaadi record delete ho gaya');
+    }
+
+    // =========================================================================
+    // 7. WHATSAPP SUMMARY & EXCEL CSV EXPORT
+    // =========================================================================
+    function generateWhatsAppReportText() {
+      if (trucks.length === 0) {
+        return '*Geeta Enterprises, Indore - Truck Line-up*\n\nAbhi koi gaadi line-up mein nahi hai.';
+      }
+
+      const lines = trucks.map((t, idx) => {
+        const mode = t.freightMode || 'PER_TON';
+        const wt = Math.max(0, Number(t.weightTons) || 0);
+        const rate = Math.max(0, Number(t.ratePerTon) || 0);
+        const total = Math.max(0, Number(t.totalFreight) || 0);
+        const adv = Math.max(0, Number(t.advance) || 0);
+        const baaki = Math.max(0, total - adv);
+        const payStatus = t.paymentStatus || 'To Pay (Baaki)';
+        const statusLabel = t.unloaded ? '✅ Unloaded' : '🚚 Active Line-up';
+
+        let freightStr = '';
+        if (total > 0 || adv > 0) {
+          const rateTag = mode === 'PER_TON' && wt > 0 && rate > 0 ? ` (${wt}T × ${formatINR(rate)}/T)` : '';
+          freightStr =
+            payStatus === 'Full Paid'
+              ? `\n   💰 Bhada: ${formatINR(total)}${rateTag} - Full Paid`
+              : `\n   💰 Bhada: ${formatINR(total)}${rateTag} | Adv: ${formatINR(adv)} | Baaki: ${formatINR(baaki)} (${payStatus})`;
+        }
+
+        const transportStr = t.transport ? `\n   🚛 Transport: ${t.transport}` : '';
+        const dropStr = t.unloadingPoint ? `\n   🏭 Indore Unloading: *${t.unloadingPoint}*` : '';
+        const matStr =
+          t.material || wt > 0
+            ? `\n   📦 Maal: ${t.material || 'Steel'}${wt > 0 ? ' (' + wt + ' Tons)' : ''}`
+            : '';
+        const driverStr = `${t.driver || 'Driver'}${t.phone ? ' (' + t.phone + ')' : ''}`;
+        const jagahStr = t.jagah ? `\n   📍 Jagah: ${t.jagah}` : '';
+        const etaStr = t.eta ? ` | 🕒 ETA: ${t.eta}` : '';
+
+        return `${idx + 1}. *${t.truckNo}* [${statusLabel}]${transportStr}${dropStr}${matStr}\n   👤 ${driverStr}${jagahStr}${etaStr}${freightStr}`;
+      });
+
+      return `*Geeta Enterprises, Indore - Truck Line-up*\n\n` + lines.join('\n\n');
+    }
+
+    function openWhatsAppSummaryModal() {
+      const report = generateWhatsAppReportText();
+      document.getElementById('summaryPreviewText').value = report;
+      const waLink = document.getElementById('whatsappDirectLink');
+      if (waLink) {
+        waLink.href = 'https://wa.me/?text=' + encodeURIComponent(report);
+      }
+      copyTextToClipboard(report, '📋 WhatsApp Summary Copy Ho Gayi!');
+      openModal('summaryModal');
+    }
+
+    function copySummaryToClipboard() {
+      const text = document.getElementById('summaryPreviewText').value;
+      copyTextToClipboard(text, '📋 WhatsApp Summary Copy Ho Gayi!');
+    }
+
+    function exportToCSV() {
+      if (trucks.length === 0) {
+        showToast('Export karne ke liye koi gaadi nahi hai');
+        return;
+      }
+
+      const headers = [
+        'Line-up #',
+        'Truck No',
+        'Transport Name',
+        'Driver Name',
+        'Mobile',
+        'Material',
+        'Weight Tons',
+        'Indore Unloading Jagah',
+        'Current Jagah',
+        'Indore ETA',
+        'Freight Mode',
+        'Rate/Ton',
+        'Total Freight',
+        'Advance',
+        'Baaki Bhada',
+        'Payment Status',
+        'Last Call Time'
+      ];
+
+      const rows = trucks.map((t, idx) => {
+        const mode = t.freightMode || 'PER_TON';
+        const wt = Math.max(0, Number(t.weightTons) || 0);
+        const rate = Math.max(0, Number(t.ratePerTon) || 0);
+        const total = Math.max(0, Number(t.totalFreight) || 0);
+        const adv = Math.max(0, Number(t.advance) || 0);
+        const baaki = Math.max(0, total - adv);
+        const payStatus = t.paymentStatus || 'To Pay (Baaki)';
+        const clean = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+        return [
+          idx + 1,
+          clean(t.truckNo),
+          clean(t.transport),
+          clean(t.driver),
+          clean(t.phone),
+          clean(t.material),
+          wt,
+          clean(t.unloadingPoint),
+          clean(t.jagah),
+          clean(t.eta),
+          clean(mode === 'PER_TON' ? 'Per Ton' : 'Fixed'),
+          rate,
+          total,
+          adv,
+          payStatus === 'Full Paid' ? 0 : baaki,
+          clean(payStatus),
+          clean(formatClockTime(t.lastCallTime || t.createdAt))
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Geeta_Enterprises_Indore_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('📥 Excel CSV Download Ho Gayi!');
+    }
+
+    // =========================================================================
+    // INITIALIZE APPLICATION ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      hideInstallIfStandalone();
+      loadTrucksFromStorage();
+      renderTruckList();
+      initMqttSync();
+      setInterval(() => {
+        renderTruckList();
+      }, 30000);
+    };
+  </script>
+</body>
+</html>
