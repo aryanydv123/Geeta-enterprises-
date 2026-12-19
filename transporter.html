@@ -4,7 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GE Transporter" />
   <title>Geeta Enterprises - Transporter Portal</title>
+
+  <link id="appFavicon" rel="icon" type="image/png" href="" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="appManifestLink" rel="manifest" href="" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -17,9 +26,9 @@
 
   <!-- HEADER -->
   <header class="sticky top-0 z-40 bg-[#0f172a] text-white shadow-lg border-b border-slate-800">
-    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0">
+    <div class="max-w-lg mx-auto px-3.5 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-white p-1 flex items-center justify-center shrink-0">
           <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
             <defs><clipPath id="geClip"><circle cx="50" cy="50" r="44" /></clipPath></defs>
             <g clip-path="url(#geClip)">
@@ -35,13 +44,14 @@
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-sm font-extrabold leading-tight truncate">Geeta Enterprises, Indore</h1>
-          <p class="text-[11px] text-amber-400 font-semibold truncate">Transporter Dispatch Portal</p>
+          <h1 class="text-xs sm:text-sm font-extrabold leading-tight truncate">Geeta Enterprises</h1>
+          <p class="text-[10px] text-amber-400 font-semibold truncate">Transporter Portal</p>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span id="syncPill" class="text-[10px] font-bold px-2 py-1 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">🟡 Connecting...</span>
-        <button id="logoutBtn" onclick="logout()" class="hidden text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-lg">Logout</button>
+        <span id="syncPill" class="text-[10px] font-bold px-2 py-1 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">🟡 ...</span>
+        <button id="installAppBtn" onclick="handleInstallClick()" class="text-[10px] font-extrabold px-2 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 active:scale-95 text-white whitespace-nowrap transition shadow-sm">📲 Install</button>
+        <button id="logoutBtn" onclick="logout()" class="hidden text-[10px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 rounded-lg">Logout</button>
       </div>
     </div>
   </header>
@@ -132,6 +142,21 @@
     </div>
   </main>
 
+  <!-- INSTALL HELP MODAL -->
+  <div id="installHelpModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-[1px] items-center justify-center p-3">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-base font-extrabold text-slate-900">App Install Karein</h2>
+        <button onclick="closeInstallModal()" class="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs text-slate-700 my-3">
+        <p>1. Android Chrome mein upar right corner par <b>3 dots (⋮)</b> par tap karein.</p>
+        <p>2. Menu mein <b>"Install app"</b> ya <b>"Add to Home screen"</b> chunein aur <b>Install</b> daba dein.</p>
+      </div>
+      <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-[#0f172a] text-white font-extrabold text-xs">Thik Hai</button>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-[#0f172a] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-slate-700 whitespace-nowrap"></div>
 
   <script>
@@ -151,8 +176,79 @@
     let trucks = [];
     let mqttClient = null;
     let mqttConnected = false;
+    let deferredPrompt = null;
     let lastHash = '';
     let toastTimer = null;
+
+    function generateGeLogoPngDataUrl(size) {
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, size, size);
+      ctx.save(); ctx.scale(size / 100, size / 100);
+      ctx.beginPath(); ctx.arc(50, 50, 44, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = '#F25006'; ctx.fillStyle = '#F25006'; ctx.lineWidth = 11; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.arc(48.2, 50, 38.5, -Math.PI / 2, Math.PI / 2, true); ctx.stroke();
+      ctx.fillRect(37.2, 11.5, 11, 30); ctx.fillRect(24, 48.5, 24.2, 11); ctx.fillRect(37.2, 48.5, 11, 40);
+      ctx.strokeStyle = '#5B5D5F'; ctx.fillStyle = '#5B5D5F';
+      ctx.beginPath(); ctx.arc(51.8, 50, 38.5, -Math.PI / 2, Math.asin((41 - 50) / 38.5), false); ctx.stroke();
+      ctx.fillRect(51.8, 11.5, 11, 77); ctx.fillRect(51.8, 44.5, 41.7, 11);
+      ctx.beginPath(); ctx.arc(51.8, 50, 38.5, Math.asin((60 - 50) / 38.5), Math.PI / 2, false); ctx.stroke();
+      ctx.restore(); return c.toDataURL('image/png');
+    }
+
+    (function initPwa() {
+      try {
+        const i192 = generateGeLogoPngDataUrl(192), i512 = generateGeLogoPngDataUrl(512);
+        document.getElementById('appFavicon').href = i192;
+        document.getElementById('appleTouchIcon').href = i512;
+        const manifest = {
+          name: 'GE Transporter Portal',
+          short_name: 'GE Transporter',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#FFFFFF',
+          theme_color: '#0f172a',
+          orientation: 'portrait',
+          icons: [
+            { src: i192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: i512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        document.getElementById('appManifestLink').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+      } catch (e) {}
+    })();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installAppBtn').classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      document.getElementById('installAppBtn').classList.add('hidden');
+      showToast('✅ Transporter App Install Ho Gaya!');
+    });
+
+    async function handleInstallClick() {
+      if (deferredPrompt) {
+        try {
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          return;
+        } catch (e) {}
+      }
+      const m = document.getElementById('installHelpModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeInstallModal() {
+      const m = document.getElementById('installHelpModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
 
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -295,7 +391,7 @@
       document.getElementById('myCount').textContent = mine.length;
       const box = document.getElementById('myTrucksList');
       if (!mine.length) {
-        box.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs font-bold text-slate-400">Abhi aapki koi gaadi list mein nahi hai</div>`;
+              box.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs font-bold text-slate-400">Abhi aapki koi gaadi list mein nahi hai</div>`;
         return;
       }
       box.innerHTML = mine.map(t => {
