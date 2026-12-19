@@ -164,8 +164,8 @@
       try {
         fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
           method: 'POST',
-          headers: { 'Title': title, 'Priority': 'high', 'Tags': 'truck' },
-          body: msg
+          mode: 'no-cors',
+          body: `${title}: ${msg}`
         }).catch(() => {});
       } catch (e) {}
     }
