@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Geeta Enterprises - Transporter Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #f1f5f9; color: #0f172a; padding-bottom: 48px; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-[#0f172a] text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0">
+          <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <defs><clipPath id="geClip"><circle cx="50" cy="50" r="44" /></clipPath></defs>
+            <g clip-path="url(#geClip)">
+              <path d="M 48.2 11.5 A 38.5 38.5 0 0 0 48.2 88.5" fill="none" stroke="#F25006" stroke-width="11" />
+              <rect x="37.2" y="11.5" width="11" height="30" fill="#F25006" />
+              <rect x="24" y="48.5" width="24.2" height="11" fill="#F25006" />
+              <rect x="37.2" y="48.5" width="11" height="40" fill="#F25006" />
+              <path d="M 51.8 11.5 A 38.5 38.5 0 0 1 87.4 41" fill="none" stroke="#5B5D5F" stroke-width="11" />
+              <rect x="51.8" y="11.5" width="11" height="77" fill="#5B5D5F" />
+              <rect x="51.8" y="44.5" width="41.7" height="11" fill="#5B5D5F" />
+              <path d="M 87.2 60 A 38.5 38.5 0 0 1 51.8 88.5" fill="none" stroke="#5B5D5F" stroke-width="11" />
+            </g>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-extrabold leading-tight truncate">Geeta Enterprises, Indore</h1>
+          <p class="text-[11px] text-amber-400 font-semibold truncate">Transporter Dispatch Portal</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="syncPill" class="text-[10px] font-bold px-2 py-1 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300">🟡 Connecting...</span>
+        <button id="logoutBtn" onclick="logout()" class="hidden text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-lg">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-3.5 pt-4">
+    <!-- LOGIN CARD -->
+    <div id="loginView" class="bg-white rounded-2xl p-5 shadow-md border border-slate-200 mt-4">
+      <h2 class="text-base font-extrabold text-slate-900 mb-1">Apna Transport Chunein & Login Karein</h2>
+      <p class="text-xs text-slate-500 mb-4">Login karne ke baad aapko sirf aapki apni gaadiyan dikhengi.</p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Transport Name</label>
+          <select id="loginTransport" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold bg-slate-50 focus:outline-none focus:border-amber-500">
+            <option value="">-- Apna Transport Select Karein --</option>
+            <option value="Mp raipur roadways">Mp Raipur Roadways</option>
+            <option value="Indian transport CO.">Indian Transport CO.</option>
+            <option value="Sunrise trailer service">Sunrise Trailer Service</option>
+            <option value="Mp Chhattisgarh roadways">Mp Chhattisgarh Roadways</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">4-Digit PIN Code</label>
+          <input type="password" id="loginPin" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-base font-black tracking-[0.5em] text-center bg-slate-50 focus:outline-none focus:border-amber-500" />
+        </div>
+        <button onclick="doLogin()" class="w-full bg-[#0f172a] hover:bg-slate-800 text-white font-extrabold py-3 rounded-xl shadow transition">🔓 Login Karein</button>
+      </div>
+    </div>
+
+    <!-- PORTAL VIEW -->
+    <div id="portalView" class="hidden space-y-4">
+      <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-bold text-blue-700 uppercase">Logged in as</div>
+          <div id="activeTransportName" class="text-sm font-black text-blue-950"></div>
+        </div>
+        <button onclick="openAddForm()" class="bg-amber-500 hover:bg-amber-400 text-[#0f172a] font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow">+ Nayi Gaadi Bhejein</button>
+      </div>
+
+      <!-- SUBMIT NEW TRUCK FORM -->
+      <div id="addFormCard" class="hidden bg-white rounded-2xl p-4 shadow-md border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-slate-900">🚛 Nayi Gaadi ki Details Bhejein</h3>
+          <button onclick="closeAddForm()" class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">✕ Band</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Truck Number *</label>
+            <input type="text" id="tNo" oninput="this.value=this.value.toUpperCase()" placeholder="MP09 HG 1234" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-extrabold uppercase focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Driver Mobile (10-digit) *</label>
+            <input type="tel" id="tPhone" maxlength="10" placeholder="9876543210" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Driver Name</label>
+            <input type="text" id="tDriver" placeholder="Driver ka naam" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Weight (Tons)</label>
+            <input type="number" id="tWeight" step="0.01" placeholder="25.5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Material / Maal</label>
+            <input type="text" id="tMaterial" placeholder="HR Sheet, Angle, etc." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Abhi Kahan Hai?</label>
+            <input type="text" id="tJagah" value="Raipur Raste Mein" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Indore Pahunchne ka Time (ETA)</label>
+          <input type="text" id="tEta" placeholder="Jaise: Kal Subah / Shaam 5 Baje" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
+        </div>
+        <button onclick="submitTruck()" class="w-full bg-green-600 hover:bg-green-500 text-white font-extrabold py-2.5 rounded-xl shadow transition">📤 Approval Ke Liye Bhejein</button>
+      </div>
+
+      <!-- MY TRUCKS LIST -->
+      <div>
+        <h3 class="text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">Aapki Gaadiyan (<span id="myCount">0</span>)</h3>
+        <div id="myTrucksList" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-[#0f172a] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl border border-slate-700 whitespace-nowrap"></div>
+
+  <script>
+    const TRANSPORTERS = {
+      'Mp raipur roadways': '4999',
+      'Indian transport CO.': '6613',
+      'Sunrise trailer service': '5410',
+      'Mp Chhattisgarh roadways': '1916'
+    };
+
+    const MQTT_TOPIC = 'geeta-enterprises-indore/trucks/GEETA-INDORE-2026';
+    const NTFY_TOPIC = 'geeta-indore-alerts-2026';
+    const MQTT_BROKER_HOST = 'broker.emqx.io';
+    const MQTT_BROKER_PORT = 8084;
+
+    let currentTransport = localStorage.getItem('ge_tp_user') || '';
+    let trucks = [];
+    let mqttClient = null;
+    let mqttConnected = false;
+    let lastHash = '';
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function sendAdminNotification(title, msg) {
+      try {
+        fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
+          method: 'POST',
+          headers: { 'Title': title, 'Priority': 'high', 'Tags': 'truck' },
+          body: msg
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function initMqtt() {
+      const pill = document.getElementById('syncPill');
+      try {
+        mqttClient = new Paho.MQTT.Client(MQTT_BROKER_HOST, MQTT_BROKER_PORT, 'tp_' + Math.random().toString(16).slice(2, 10));
+        mqttClient.onConnectionLost = () => {
+          mqttConnected = false;
+          pill.textContent = '🔴 Offline';
+          setTimeout(initMqtt, 4000);
+        };
+        mqttClient.onMessageArrived = (msg) => {
+          try {
+            if (msg.payloadString === lastHash) return;
+            const d = JSON.parse(msg.payloadString);
+            if (Array.isArray(d.trucks)) {
+              lastHash = msg.payloadString;
+              trucks = d.trucks;
+              renderMyTrucks();
+            }
+          } catch (e) {}
+        };
+        mqttClient.connect({
+          useSSL: true, timeout: 6,
+          onSuccess: () => {
+            mqttConnected = true;
+            pill.textContent = '🟢 Live';
+            pill.className = 'text-[10px] font-bold px-2 py-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 text-emerald-300';
+            mqttClient.subscribe(MQTT_TOPIC);
+          },
+          onFailure: () => { mqttConnected = false; pill.textContent = '🔴 Offline'; setTimeout(initMqtt, 5000); }
+        });
+      } catch (e) {}
+    }
+
+    function publishTrucks() {
+      if (!mqttConnected || !mqttClient) {
+        showToast('Network offline hai, 2 second baad try karein.');
+        return false;
+      }
+      const payload = JSON.stringify({ updatedAt: Date.now(), trucks });
+      lastHash = payload;
+      const m = new Paho.MQTT.Message(payload);
+      m.destinationName = MQTT_TOPIC;
+      m.retained = true;
+      mqttClient.send(m);
+      return true;
+    }
+
+    function doLogin() {
+      const tp = document.getElementById('loginTransport').value;
+      const pin = document.getElementById('loginPin').value.trim();
+      if (!tp) return showToast('Apna Transport select karein!');
+      if (TRANSPORTERS[tp] !== pin) return showToast('❌ Galat PIN code!');
+      currentTransport = tp;
+      localStorage.setItem('ge_tp_user', tp);
+      updateView();
+    }
+
+    function logout() {
+      currentTransport = '';
+      localStorage.removeItem('ge_tp_user');
+      document.getElementById('loginPin').value = '';
+      updateView();
+    }
+
+    function updateView() {
+      const loggedIn = !!currentTransport && !!TRANSPORTERS[currentTransport];
+      document.getElementById('loginView').classList.toggle('hidden', loggedIn);
+      document.getElementById('portalView').classList.toggle('hidden', !loggedIn);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !loggedIn);
+      if (loggedIn) {
+        document.getElementById('activeTransportName').textContent = currentTransport;
+        renderMyTrucks();
+      }
+    }
+
+    function openAddForm() { document.getElementById('addFormCard').classList.remove('hidden'); }
+    function closeAddForm() { document.getElementById('addFormCard').classList.add('hidden'); }
+
+    function submitTruck() {
+      const truckNo = document.getElementById('tNo').value.trim().toUpperCase();
+      const phone = document.getElementById('tPhone').value.replace(/\D/g, '').slice(-10);
+      if (!truckNo || phone.length !== 10) return showToast('Truck No. aur 10-digit Mobile zaroori hai!');
+
+      const cleanNew = truckNo.replace(/\s+/g, '');
+      const dup = trucks.find(t => t.status !== 'UNLOADED' && (t.truckNo || '').replace(/\s+/g, '').toUpperCase() === cleanNew);
+      if (dup) {
+        alert(`⚠️ Yeh gaadi (${truckNo}) pehle se list mein hai!`);
+        return;
+      }
+
+      const newTruck = {
+        id: 'tp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        priority: 99,
+        truckNo,
+        driver: document.getElementById('tDriver').value.trim(),
+        phone,
+        transport: currentTransport,
+        material: document.getElementById('tMaterial').value.trim(),
+        unloadingPoint: '',
+        freightMode: 'PER_TON',
+        weightTons: Number(document.getElementById('tWeight').value) || 0,
+        ratePerTon: 0, totalFreight: 0, advance: 0, paymentStatus: 'To Pay (Baaki)',
+        jagah: document.getElementById('tJagah').value.trim() || 'Raipur Raste Mein',
+        eta: document.getElementById('tEta').value.trim(),
+        status: 'PENDING',
+        createdAt: Date.now(),
+        lastCallTime: Date.now()
+      };
+
+      trucks.push(newTruck);
+      if (publishTrucks()) {
+        sendAdminNotification('Nayi Gaadi Approval', `${currentTransport} ne ${truckNo} (${newTruck.weightTons || 0}T) bheji hai.`);
+        ['tNo','tPhone','tDriver','tWeight','tMaterial','tEta'].forEach(id => document.getElementById(id).value = '');
+        closeAddForm();
+        renderMyTrucks();
+        showToast('✅ Bhej diya gaya! Geeta Enterprises ke approval ka wait karein.');
+      }
+    }
+
+    function renderMyTrucks() {
+      const target = (currentTransport || '').toLowerCase().trim();
+      const mine = trucks.filter(t => (t.transport || '').toLowerCase().trim() === target);
+      document.getElementById('myCount').textContent = mine.length;
+      const box = document.getElementById('myTrucksList');
+      if (!mine.length) {
+        box.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs font-bold text-slate-400">Abhi aapki koi gaadi list mein nahi hai</div>`;
+        return;
+      }
+      box.innerHTML = mine.map(t => {
+        const isPending = t.status === 'PENDING';
+        const isDone = t.status === 'UNLOADED';
+        const badge = isPending
+          ? `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">⏳ Pending Approval</span>`
+          : isDone
+            ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">✅ Unloaded</span>`
+            : `<span class="text-[10px] font-extrabold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">🚛 Approved & Active</span>`;
+        return `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${isPending ? 'border-amber-300' : 'border-slate-200'}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-black text-slate-900">${t.truckNo}</div>
+            ${badge}
+          </div>
+          <div class="text-[11px] text-slate-600 font-semibold mt-1">
+            Driver: ${t.driver || '-'} • ${t.phone || '-'}
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 mt-2 text-[11px]">
+            <div class="bg-slate-50 px-2 py-1 rounded-lg font-semibold truncate">📦 ${t.material || '-'} ${t.weightTons ? '• ' + t.weightTons + 'T' : ''}</div>
+            <div class="bg-slate-100 px-2 py-1 rounded-lg font-bold truncate">📍 ${t.jagah || '-'} ${t.eta ? '(' + t.eta + ')' : ''}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    updateView();
+    initMqtt();
+  </script>
+</body>
+</html>
