@@ -76,6 +76,7 @@
 
     <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2.5">
       <button onclick="setFilterTab('ALL_ACTIVE', this)" class="filter-tab bg-[#0f172a] text-white border border-[#0f172a] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition">All Active (<span id="countAllActive">0</span>)</button>
+      <button onclick="setFilterTab('PENDING', this)" class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition">⏳ Pending Approvals (<span id="countPending">0</span>)</button>
       <button onclick="setFilterTab('CALL_DUE', this)" class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition">⚠️ Call Due (4h+) (<span id="countCallDue">0</span>)</button>
       <button onclick="setFilterTab('AT_GATE_PALDA', this)" class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition">🏭 At Gate / Palda (<span id="countAtGate">0</span>)</button>
       <button onclick="setFilterTab('UNLOADED', this)" class="filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition">✅ Unloaded (<span id="countUnloaded">0</span>)</button>
@@ -343,7 +344,7 @@
     function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
     function formatTruckNumberInput(inp) { inp.value = inp.value.toUpperCase(); }
     function formatClockTime(ts) { return ts ? new Date(ts).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-'; }
-    function isCallDue(t) { return t.status !== 'UNLOADED' && (Date.now() - (t.lastCallTime || t.createdAt || 0)) >= FOUR_HOURS_MS; }
+    function isCallDue(t) { return t.status !== 'UNLOADED' && t.status !== 'PENDING' && (Date.now() - (t.lastCallTime || t.createdAt || 0)) >= FOUR_HOURS_MS; }
 
     function loadLocal() { try { trucks = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]'); } catch (e) { trucks = []; } }
     function saveLocalAndBroadcast() {
@@ -403,6 +404,26 @@
       window.open(`https://wa.me/91${cp}?text=${encodeURIComponent(`Geeta Enterprises, Indore: Gaadi No. ${truckNo} ki current location aur Indore pahunchne ka expected time batayein.`)}`, '_blank');
     }
 
+    function approveTruck(id) {
+      const t = trucks.find(x => x.id === id);
+      if (!t) return;
+      const activeCount = trucks.filter(x => x.status !== 'UNLOADED' && x.status !== 'PENDING').length;
+      t.status = 'ACTIVE';
+      t.priority = activeCount + 1;
+      t.lastCallTime = Date.now();
+      trucks.sort((a, b) => (a.priority || 99) - (b.priority || 99));
+      showToast(`✅ ${t.truckNo} Approve Hokar Line-up #${t.priority} Mein Add Ho Gayi!`);
+      saveLocalAndBroadcast();
+    }
+
+    function rejectTruck(id) {
+      const t = trucks.find(x => x.id === id);
+      if (!t) return;
+      trucks = trucks.filter(x => x.id !== id);
+      showToast(`❌ ${t.truckNo} Reject Kar Di Gayi`);
+      saveLocalAndBroadcast();
+    }
+
     function setFreightMode(mode) {
       document.getElementById('fFreightMode').value = mode;
       const bp = document.getElementById('btnModePerTon'), bf = document.getElementById('btnModeFixed'), rb = document.getElementById('ratePerTonFieldBox'), tl = document.getElementById('totalFreightFieldLabel'), ti = document.getElementById('fTotalFreight');
@@ -430,7 +451,7 @@
         setFreightMode(t.freightMode || 'PER_TON');
       } else {
         document.getElementById('truckModalTitle').textContent = 'Nayi Gaadi Add Karein';
-        document.getElementById('fPriority').value = trucks.filter(t => t.status !== 'UNLOADED').length + 1;
+        document.getElementById('fPriority').value = trucks.filter(t => t.status !== 'UNLOADED' && t.status !== 'PENDING').length + 1;
         ['fTruckNo','fDriver','fPhone','fTransport','fMaterial','fUnloadingPoint','fWeightTons','fRatePerTon','fTotalFreight','fAdvance'].forEach(id => document.getElementById(id).value = '');
         document.getElementById('fPaymentStatus').value = 'To Pay (Baaki)'; setFreightMode('PER_TON');
       }
@@ -445,91 +466,4 @@
       const data = {
         priority: Math.max(1, Number(document.getElementById('fPriority').value) || 1), truckNo, driver: document.getElementById('fDriver').value.trim(), phone: document.getElementById('fPhone').value.trim(),
         transport: document.getElementById('fTransport').value.trim(), material: document.getElementById('fMaterial').value.trim(), unloadingPoint: document.getElementById('fUnloadingPoint').value.trim(),
-        freightMode: document.getElementById('fFreightMode').value, weightTons: Number(document.getElementById('fWeightTons').value) || 0, ratePerTon: Number(document.getElementById('fRatePerTon').value) || 0,
-        totalFreight: Number(document.getElementById('fTotalFreight').value) || 0, advance: Number(document.getElementById('fAdvance').value) || 0, paymentStatus: document.getElementById('fPaymentStatus').value
-      };
-      if (editId) { const i = trucks.findIndex(x => x.id === editId); if (i !== -1) trucks[i] = { ...trucks[i], ...data }; showToast('✅ Gaadi Update Ho Gayi!'); }
-      else { trucks.push({ id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...data, jagah: 'Raipur Raste Mein', eta: '', status: 'ACTIVE', createdAt: Date.now(), lastCallTime: Date.now() }); showToast('✅ Nayi Gaadi Add Ho Gayi!'); }
-      trucks.sort((a, b) => (a.priority || 99) - (b.priority || 99)); closeModal('truckModal'); saveLocalAndBroadcast();
-    }
-
-    function openLocationModal(id) {
-      const t = trucks.find(x => x.id === id); if (!t) return;
-      document.getElementById('locTruckId').value = id; document.getElementById('locModalSub').textContent = t.truckNo + (t.driver ? ` (${t.driver})` : '');
-      document.getElementById('lJagah').value = t.jagah || ''; document.getElementById('lEta').value = t.eta || ''; openModal('locationModal');
-    }
-    function saveLocationUpdate() { const t = trucks.find(x => x.id === document.getElementById('locTruckId').value); if (!t) return; t.jagah = document.getElementById('lJagah').value.trim(); t.eta = document.getElementById('lEta').value.trim(); t.lastCallTime = Date.now(); closeModal('locationModal'); showToast('📍 Jagah & Call Timer Update Ho Gaya!'); saveLocalAndBroadcast(); }
-    function toggleUnload(id) { const t = trucks.find(x => x.id === id); if (!t) return; t.status = t.status === 'UNLOADED' ? 'ACTIVE' : 'UNLOADED'; showToast(t.status === 'UNLOADED' ? '✅ Gaadi Unloaded Mark Ho Gayi!' : '🔄 Gaadi Wapas Active List Mein!'); saveLocalAndBroadcast(); }
-    function markCalled(id) { const t = trucks.find(x => x.id === id); if (!t) return; t.lastCallTime = Date.now(); showToast('📞 Call Time Reset Ho Gaya!'); saveLocalAndBroadcast(); }
-    function confirmDelete(id) { const t = trucks.find(x => x.id === id); if (!t) return; document.getElementById('deleteTruckId').value = id; document.getElementById('deleteConfirmText').textContent = `Kya aap ${t.truckNo} ko delete karna chahte hain?`; openModal('deleteModal'); }
-    function executeDeleteTruck() { trucks = trucks.filter(x => x.id !== document.getElementById('deleteTruckId').value); closeModal('deleteModal'); showToast('🗑️ Gaadi Delete Ho Gayi'); saveLocalAndBroadcast(); }
-
-    function setFilterTab(tab, btn) {
-      activeFilter = tab;
-      document.querySelectorAll('.filter-tab').forEach(b => b.className = 'filter-tab bg-white text-slate-600 border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition');
-      btn.className = 'filter-tab bg-[#0f172a] text-white border border-[#0f172a] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition';
-      renderTruckList();
-    }
-
-    function renderTruckList() {
-      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-      const activeList = trucks.filter(t => t.status !== 'UNLOADED'), dueList = activeList.filter(isCallDue), gateList = activeList.filter(t => /gate|palda/i.test(t.jagah || '')), unloadedList = trucks.filter(t => t.status === 'UNLOADED');
-      document.getElementById('countAllActive').textContent = activeList.length; document.getElementById('countCallDue').textContent = dueList.length; document.getElementById('countAtGate').textContent = gateList.length; document.getElementById('countUnloaded').textContent = unloadedList.length;
-      let list = activeFilter === 'CALL_DUE' ? dueList : activeFilter === 'AT_GATE_PALDA' ? gateList : activeFilter === 'UNLOADED' ? unloadedList : activeList;
-      if (q) list = list.filter(t => [t.truckNo, t.driver, t.transport, t.unloadingPoint, t.jagah, t.material].join(' ').toLowerCase().includes(q));
-      const c = document.getElementById('truckListContainer');
-      if (!list.length) { c.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm font-bold text-slate-400">Koi gaadi nahi mili</div>`; return; }
-      c.innerHTML = list.map(t => {
-        const due = isCallDue(t), total = Math.max(0, Number(t.totalFreight) || 0), adv = Math.max(0, Number(t.advance) || 0), baaki = t.paymentStatus === 'Full Paid' ? 0 : Math.max(0, total - adv), cp = String(t.phone || '').replace(/\D/g, '').slice(-10);
-        return `<div class="bg-white rounded-2xl p-3.5 shadow-sm border ${due ? 'border-rose-400 ring-1 ring-rose-300 animate-call-due' : 'border-slate-200'}">
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-8 h-8 rounded-xl bg-[#0f172a] text-amber-400 font-black text-xs flex items-center justify-center shrink-0">#${t.priority || '-'}</span>
-              <div class="min-w-0"><div class="text-sm font-black text-slate-900 truncate">${t.truckNo}</div><div class="text-[11px] font-semibold text-slate-500 truncate">${t.driver || 'Driver -'} ${t.transport ? '• ' + t.transport : ''}</div></div>
-            </div>
-            <span class="text-[10px] font-extrabold px-2 py-1 rounded-full ${t.status === 'UNLOADED' ? 'bg-emerald-100 text-emerald-800' : (due ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800')}">${t.status === 'UNLOADED' ? '✅ Unloaded' : (due ? '⚠️ Call Due' : 'On Route')}</span>
-          </div>
-          <div class="grid grid-cols-2 gap-1.5 mt-2.5 text-[11px]">
-            <div class="bg-purple-50 text-purple-900 rounded-lg px-2 py-1 font-bold truncate">🏭 ${t.unloadingPoint || '-'}</div>
-            <div class="bg-slate-100 text-slate-800 rounded-lg px-2 py-1 font-bold truncate">📍 ${t.jagah || '-'} ${t.eta ? '(' + t.eta + ')' : ''}</div>
-            <div class="bg-slate-50 text-slate-700 rounded-lg px-2 py-1 font-semibold truncate">📦 ${t.material || '-'} ${t.weightTons ? '• ' + t.weightTons + 'T' : ''}</div>
-            <div class="bg-amber-50 text-amber-900 rounded-lg px-2 py-1 font-extrabold truncate">₹${total.toLocaleString('en-IN')} | Baaki: <span class="text-rose-600">₹${baaki.toLocaleString('en-IN')}</span></div>
-          </div>
-          <div class="flex flex-wrap gap-1.5 mt-3">
-            ${cp.length === 10 ? `<a href="tel:${cp}" onclick="markCalled('${t.id}')" class="flex-1 text-center bg-blue-600 text-white font-bold text-xs py-2 rounded-xl">📞 Call</a>` : ''}
-            ${cp.length === 10 ? `<button onclick="openDriverWhatsApp('${t.truckNo}', '${cp}')" class="flex-1 bg-green-600 text-white font-bold text-xs py-2 rounded-xl">💬 WhatsApp</button>` : ''}
-            <button onclick="openLocationModal('${t.id}')" class="bg-amber-500 text-[#0f172a] font-extrabold text-xs px-3 py-2 rounded-xl">📍 Jagah</button>
-            <button onclick="openTruckModal('${t.id}')" class="bg-slate-100 text-slate-800 font-bold text-xs px-2.5 py-2 rounded-xl">✏️</button>
-            <button onclick="toggleUnload('${t.id}')" class="bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-xs px-2.5 py-2 rounded-xl">${t.status === 'UNLOADED' ? '↩️' : '✅'}</button>
-            <button onclick="confirmDelete('${t.id}')" class="bg-rose-50 text-rose-600 border border-rose-200 font-bold text-xs px-2.5 py-2 rounded-xl">🗑️</button>
-          </div>
-          <div class="text-[10px] text-slate-400 font-semibold mt-1.5">Last Call: ${formatClockTime(t.lastCallTime || t.createdAt)}</div>
-        </div>`;
-      }).join('');
-    }
-
-    function openWhatsAppSummaryModal() {
-      const active = trucks.filter(t => t.status !== 'UNLOADED');
-      let txt = `*Geeta Enterprises, Indore - Truck Line-up*\nDate: ${new Date().toLocaleDateString('en-IN')}\nTotal Active: ${active.length}\n\n`;
-      active.forEach((t, i) => { txt += `${i + 1}. *${t.truckNo}* (${t.driver || '-'})\n   Jagah: ${t.jagah || '-'} | ETA: ${t.eta || '-'}\n   Unloading: ${t.unloadingPoint || '-'}\n   Maal: ${t.material || '-'} (${t.weightTons || 0} Ton)\n\n`; });
-      document.getElementById('summaryTextArea').value = txt.trim(); openModal('summaryModal');
-    }
-    function copySummary() { navigator.clipboard.writeText(document.getElementById('summaryTextArea').value); showToast('📋 Summary Copy Ho Gaya!'); }
-    function shareSummaryWhatsApp() { window.open('https://wa.me/?text=' + encodeURIComponent(document.getElementById('summaryTextArea').value), '_blank'); }
-
-    function exportToCSV() {
-      if (!trucks.length) return showToast('Export karne ke liye koi gaadi nahi hai');
-      const headers = ['Line-up #','Truck No','Transport Name','Driver Name','Mobile','Material','Weight Tons','Indore Unloading Jagah','Current Jagah','Indore ETA','Freight Mode','Rate/Ton','Total Freight','Advance','Baaki Bhada','Payment Status','Last Call Time'];
-      const clean = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = trucks.map((t, i) => {
-        const total = Math.max(0, Number(t.totalFreight) || 0), adv = Math.max(0, Number(t.advance) || 0), ps = t.paymentStatus || 'To Pay (Baaki)';
-        return [i + 1, clean(t.truckNo), clean(t.transport), clean(t.driver), clean(t.phone), clean(t.material), Math.max(0, Number(t.weightTons) || 0), clean(t.unloadingPoint), clean(t.jagah), clean(t.eta), clean(t.freightMode === 'PER_TON' ? 'Per Ton' : 'Fixed'), Math.max(0, Number(t.ratePerTon) || 0), total, adv, ps === 'Full Paid' ? 0 : Math.max(0, total - adv), clean(ps), clean(formatClockTime(t.lastCallTime || t.createdAt))].join(',');
-      });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `Geeta_Enterprises_Indore_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); showToast('📥 Excel CSV Download Ho Gayi!');
-    }
-
-    loadLocal(); renderTruckList(); initMqtt(); setInterval(renderTruckList, 60000);
-  </script>
-</body>
-</html>
+        freightMode: document.getElementById('fFreightMode').value, weightTon
